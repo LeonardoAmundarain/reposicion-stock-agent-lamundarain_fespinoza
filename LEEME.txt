@@ -1,0 +1,32 @@
+EP3 STOCK AGENT | COPIA PARA REVISION
+
+1. En Windows, extrae todo el ZIP en una carpeta propia. Necesitas Docker
+   Desktop con el motor Linux activo, Internet para descargar las imagenes,
+   dependencias y modelo, y el puerto local 8443 libre.
+2. Abre ABRIR-DEMO.bat. La primera construccion puede tardar varios minutos.
+   Conserva la carpeta del proyecto y sus archivos privados para usos posteriores.
+3. En https://localhost:8443/ entra como stockagent. La clave esta en
+   .secrets/nginx_password, dentro de tu copia. Abre el archivo con Bloc de notas.
+   El certificado se genera en tu equipo y es autofirmado.
+4. Prueba Planificar con local 15 y fecha 2026-11-20. Los pedidos se registran
+   en tu demo. El agente funciona por reglas sin claves de proveedores externos.
+   Para conversar con Gemini o Claude, copia .env.example como .env, agrega tu
+   clave y ejecuta ABRIR-DEMO.bat otra vez. El uso de Claude es de pago.
+5. En https://localhost:8443/grafana/ usa el mismo acceso inicial. En el login
+   de Grafana usa admin y la clave de .secrets/grafana_admin_password.
+   Busca el tablero Stock Agent Monitoring en la carpeta Stock Agent.
+   Para llenar Precision, Consistencia y los escenarios, ejecuta EVALUAR-AGENTE.bat
+   con la demo abierta.
+6. Para detener sin perder datos, desde esta carpeta ejecuta
+   docker compose -p ep3-stock-revision stop
+   Para volver a abrir, ejecuta el BAT otra vez.
+
+Si 8443 ya esta ocupado, usa otro PC o libera ese puerto antes del arranque.
+Si el equipo bloquea scripts por politica, consulta al administrador del equipo.
+Diagnostico: docker compose -p ep3-stock-revision ps -a
+Registros: docker compose -p ep3-stock-revision logs --tail 40 agent
+
+Esta entrega contiene el codigo y la receta de construccion, los dos archivos
+simulados y la evidencia de pruebas. Cada instalacion comienza con
+volumenes y claves propios. El ZIP no incluye las imagenes Docker precompiladas.
+Para revisar solo los resultados basta abrir evidence, incluso sin Docker.

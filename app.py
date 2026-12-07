@@ -1,13 +1,17 @@
 """Interfaz Streamlit del agente de reposición de stock."""
+import os
 import pandas as pd
 import streamlit as st
 
 from agent.core import confirmar_recepcion, conversar, evaluar_solicitud_tienda, planificar_local
 from agent.memory import long_term
 from agent.modelos import listar_modelos
-from agent.memory.semantic import borrar_casos_aprendidos, obtener_embeddings
+from agent.memory.semantic import MemoriaNoDisponible, borrar_casos_aprendidos, obtener_embeddings
 from agent.memory.short_term import crear_memoria_corto_plazo
+from agent.observability import trace
+from agent.security import positive_quantity, product_code
 from config import settings
+from scripts.index_politicas import asegurar_indice
 from scripts.seed_data import ArchivoOcupado, reiniciar_demo
 
 LOGO = settings.BASE_DIR / "assets" / "logo.png"
@@ -15,9 +19,23 @@ ICONO = settings.BASE_DIR / "assets" / "icono.png"
 
 st.set_page_config(page_title="Agente de reposición", page_icon=str(ICONO), layout="wide")
 
+
+@st.cache_resource(show_spinner=False)
+def preparar_memoria() -> bool:
+    """Carga el modelo y completa el índice una vez. Si falla, se reintenta después."""
+    obtener_embeddings()
+    asegurar_indice()
+    return True
+
+
 # Carga el modelo al abrir la aplicación para que la primera planificación no demore.
 with st.spinner("Preparando la memoria semántica..."):
-    obtener_embeddings()
+    try:
+        preparar_memoria()
+    except Exception as error:
+        print(f"[AVISO] Memoria semántica no disponible: {error}")
+        st.warning("La búsqueda de políticas no está disponible por ahora. "
+                   "La planificación y los pedidos funcionan igual.", icon=":material/cloud_off:")
 
 if "memoria" not in st.session_state:
     st.session_state.memoria = crear_memoria_corto_plazo()
@@ -46,7 +64,7 @@ with st.sidebar:
     st.image(str(LOGO), width=240)
     st.title("Agente de reposición")
     origen = "Datos reales" if settings.FUENTE_DATOS == "real" else "Datos simulados"
-    st.caption(f"Perfumería · EP2 ISY0101 · {origen}")
+    st.caption(f"Perfumería · EP3 ISY0101 · {origen}")
 
     with st.container(border=True):
         st.subheader(":material/event: Plan")
@@ -77,13 +95,16 @@ with st.sidebar:
         else:
             st.warning(settings.motivo_llm_apagado(proveedor))
 
-    if st.button("Reiniciar demo", icon=":material/restart_alt:", width="stretch"):
+    if os.getenv("ALLOW_DEMO_RESET") == "true" and st.button("Reiniciar demo", icon=":material/restart_alt:", width="stretch"):
         try:
             reiniciar_demo()
         except ArchivoOcupado as error:
             st.error(str(error))
         else:
-            borrar_casos_aprendidos()
+            try:
+                borrar_casos_aprendidos()
+            except MemoriaNoDisponible as error:
+                print(f"[AVISO] No se borraron los casos aprendidos: {error}")
             st.session_state.memoria = crear_memoria_corto_plazo()
             st.session_state.chat = []
             st.session_state.resultado = None
@@ -126,11 +147,16 @@ with tab_plan:
                                width="stretch")
     if planificar:
         simular = None
-        if ":" in merma:
-            codigo, unidades = merma.split(":", 1)
-            simular = {codigo.strip(): int(unidades)}
-        with st.spinner("El agente está ejecutando el plan..."):
-            st.session_state.resultado = planificar_local(local, fecha, simular_merma=simular)
+        try:
+            if ":" in merma:
+                codigo, unidades = merma.split(":", 1)
+                simular = {product_code(codigo): positive_quantity(unidades)}
+            with st.spinner("El agente está ejecutando el plan..."):
+                with trace("planificar_local", {"local": local}) as evento:
+                    st.session_state.resultado = evento.resultado(
+                        planificar_local(local, fecha, simular_merma=simular))
+        except (TypeError, ValueError) as error:
+            st.error(str(error))
 
     r = st.session_state.resultado
     if not r:
@@ -183,7 +209,7 @@ with tab_plan:
                 tabla(fuera_de_linea)
             with st.expander("Plan y razonamiento del agente"):
                 st.dataframe(pd.DataFrame(
-                    [{"Paso": t["paso"], "Entrada": str(t["entrada"]), "Salida": str(t["salida"])[:300]}
+                    [{"Paso": t["paso"], "ms": t["ms"], "Entrada": str(t["entrada"]), "Salida": str(t["salida"])[:300]}
                      for t in r["traza"]]
                 ), width="stretch", hide_index=True)
             with st.expander("Políticas recuperadas por significado"):
@@ -193,7 +219,7 @@ with tab_plan:
 
 with tab_chat:
     st.caption("Prueba: «¿Cuánto stock hay de» más un código o nombre, «planifica la tienda de árabes», "
-               "«cómo libero espacio en el local»")
+               "«cómo libero espacio en el local», «qué me recomiendas para la tienda de diseñador»")
     for rol, texto, nota in st.session_state.chat:
         with st.chat_message(rol, avatar=str(ICONO) if rol == "assistant" else ":material/person:"):
             # Dos espacios antes del salto: así Streamlit respeta cada línea.
@@ -203,7 +229,9 @@ with tab_chat:
     mensaje = st.chat_input("Escribe al agente")
     if mensaje:
         with st.spinner("Pensando..."):
-            salida = conversar(mensaje, st.session_state.memoria, fecha, proveedor=proveedor, modelo=modelo)
+            with trace("conversar") as evento:
+                salida = evento.resultado(conversar(
+                    mensaje, st.session_state.memoria, fecha, proveedor=proveedor, modelo=modelo))
         herramientas = ", ".join(p["herramienta"] for p in salida["pasos"]) or "ninguna"
         nota = f"Motor: {salida['motor']} · Herramientas: {herramientas}"
         if salida["aviso"]:
@@ -212,6 +240,11 @@ with tab_chat:
         st.rerun()
 
 with tab_solicitudes:
+    # El aviso de la recepción anterior: la página se recarga para mostrar la lista al día.
+    aviso_recepcion = st.session_state.pop("aviso_recepcion", None)
+    if aviso_recepcion:
+        tipo_aviso, texto_aviso = aviso_recepcion
+        (st.success if tipo_aviso == "ok" else st.error)(texto_aviso)
     abiertas = long_term.solicitudes()
     if not abiertas:
         st.caption("No hay solicitudes abiertas.")
@@ -223,16 +256,23 @@ with tab_solicitudes:
                 "Confirmar recepción", [s["id"] for s in abiertas],
                 format_func=lambda i: next(f"#{s['id']} {s['tipo']} {s['codigo']} ({s['cantidad']})"
                                            for s in abiertas if s["id"] == i),
+                # Sin selección inicial: un segundo clic no puede confirmar otra solicitud.
+                index=None, placeholder="Elige la solicitud que llegó",
             )
-            confirmar = st.button("Confirmar recepción", icon=":material/check_circle:", width="stretch")
-        if confirmar:
-            resultado = confirmar_recepcion(identificador, fecha)
+            confirmar = st.button("Confirmar recepción", icon=":material/check_circle:", width="stretch",
+                                  disabled=identificador is None)
+        if confirmar and identificador is not None:
+            with trace("confirmar_recepcion") as evento:
+                resultado = evento.resultado(confirmar_recepcion(identificador, fecha))
             if resultado["ok"] and resultado["retomados"]:
-                st.success(f"Compra recibida. El agente retomó la reposición: {resultado['retomados']}")
+                aviso = ("ok", f"Compra #{identificador} recibida. El agente retomó la reposición: "
+                               f"{resultado['retomados']}")
             elif resultado["ok"]:
-                st.success("Recepción confirmada; el stock quedó actualizado.")
+                aviso = ("ok", f"Recepción de #{identificador} confirmada; el stock quedó actualizado.")
             else:
-                st.error(resultado["error"])
+                aviso = ("error", resultado["error"])
+            st.session_state.aviso_recepcion = aviso
+            st.rerun()
 
 with tab_pedido:
     with st.container(border=True):
@@ -244,4 +284,8 @@ with tab_pedido:
         cantidad_pedido = c3.number_input("Cantidad pedida", min_value=1, value=50)
         evaluar = st.button("Evaluar pedido", type="primary", icon=":material/fact_check:", width="stretch")
     if evaluar:
-        st.json(evaluar_solicitud_tienda(local_pedido, codigo_pedido.strip(), int(cantidad_pedido), fecha))
+        with trace("evaluar_solicitud_tienda",
+                   {"local": local_pedido, "codigo": codigo_pedido.strip()[:64]}) as evento:
+            evaluacion = evento.resultado(
+                evaluar_solicitud_tienda(local_pedido, codigo_pedido.strip(), int(cantidad_pedido), fecha))
+        st.json(evaluacion)

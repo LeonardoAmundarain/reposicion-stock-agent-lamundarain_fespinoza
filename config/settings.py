@@ -12,14 +12,17 @@ os.environ.setdefault("ANONYMIZED_TELEMETRY", "False")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
+RUNTIME_DIR = Path(os.getenv("RUNTIME_DIR", str(DATA_DIR)))
 
 # Fuente de datos: "simulado" (lo que se publica) o "real" (solo en el computador local).
 FUENTE_DATOS = os.getenv("FUENTE_DATOS", "simulado")
 # Una ruta relativa se cuenta desde la carpeta del proyecto.
 RUTA_VENTAS = BASE_DIR / os.getenv("RUTA_VENTAS", "data/muestra/ventas_simuladas.xlsx")
 RUTA_STOCK = BASE_DIR / os.getenv("RUTA_STOCK", "data/muestra/stock_simulado.xlsx")
-DB_PATH = DATA_DIR / f"agente_{FUENTE_DATOS}.db"
-CHROMA_DIR = DATA_DIR / f"chroma_{FUENTE_DATOS}"
+DB_PATH = Path(os.getenv("DB_PATH", str(RUNTIME_DIR / f"agente_{FUENTE_DATOS}.db")))
+CHROMA_DIR = Path(os.getenv("CHROMA_DIR", str(RUNTIME_DIR / f"chroma_{FUENTE_DATOS}")))
+MAX_INPUT_CHARS = int(os.getenv("MAX_INPUT_CHARS", "2000"))
+MAX_PEDIDO_UNIDADES = int(os.getenv("MAX_PEDIDO_UNIDADES", "10000"))
 
 # Locales: cada uno vende por una caja y se abastece desde una bodega.
 LOCALES = {
@@ -54,14 +57,14 @@ LLM_PROVEEDOR = os.getenv("LLM_PROVEEDOR", "gemini")
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
 CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-opus-5-5")
-LLM_MODEL = os.getenv("LLM_MODEL", "gemini-3.6-flash")
+LLM_MODEL = os.getenv("LLM_MODEL", "gemini-3.5-flash-lite")
 # Si el modelo principal está saturado o no responde, se intenta con este.
-LLM_RESPALDO = os.getenv("LLM_RESPALDO", "gemini-3.5-flash-lite")
+LLM_RESPALDO = os.getenv("LLM_RESPALDO", "gemini-3.1-flash-lite")
 # Modelos que ofrece el panel. En Gemini, este también es el orden en que se prueban
 # cuando uno se queda sin cuota o no responde.
 GEMINI_MODELOS = list(dict.fromkeys([LLM_MODEL, LLM_RESPALDO] + [
-    "gemini-3-flash-preview", "gemini-3.7-flash", "gemini-3.5-flash",
-    "gemini-3.8-flash", "gemini-3.1-flash-lite",
+    "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-3-flash-preview",
+    "gemini-3.7-flash", "gemini-3.5-flash", "gemini-3.8-flash",
 ]))
 MAX_INTENTOS_GEMINI = int(os.getenv("MAX_INTENTOS_GEMINI", str(len(GEMINI_MODELOS))))
 CLAUDE_MODELOS = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-1"]

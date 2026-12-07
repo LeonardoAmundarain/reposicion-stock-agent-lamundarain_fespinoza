@@ -1,9 +1,11 @@
 .env
+.secrets/
 .venv/
 __pycache__/
 *.pyc
 .pytest_cache/
 data/*.db
+data/*.db-wal
+data/*.db-shm
 data/chroma_*/
-evidence/videos/*.mp4
 .streamlit/secrets.toml

@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from agent import demanda
 from agent.db import conectar
 from config import settings
+from agent.security import sql_identifier
 
 
 def periodo_ventas(conn) -> tuple[date, int]:
@@ -120,7 +121,7 @@ def estados_local(local: int, fecha: date, solo_codigos: list[str] | None = None
 
 def resumen_stock_local(local: int) -> dict:
     """Totales de la bodega de un local."""
-    bodega = settings.LOCALES[local]["bodega"]
+    bodega = sql_identifier(settings.LOCALES[local]["bodega"])
     conn = conectar()
     fila = conn.execute(
         f"SELECT COUNT(CASE WHEN {bodega} > 0 THEN 1 END) AS productos, "

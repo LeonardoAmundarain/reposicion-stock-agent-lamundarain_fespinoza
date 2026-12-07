@@ -1,4 +1,9 @@
-"""Indexa políticas y casos anteriores en Chroma."""
+"""Indexa políticas y casos anteriores en Chroma.
+
+Uso: python -m scripts.index_politicas [--si-falta]
+"""
+import sys
+
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
 
@@ -57,6 +62,31 @@ def _recrear(nombre: str, documentos: list[Document]) -> None:
     )
 
 
+def _textos_guardados(nombre: str, filtro: dict | None = None) -> set[str]:
+    """Lee los textos de una colección. No necesita cargar el modelo de embeddings."""
+    coleccion = Chroma(collection_name=nombre, persist_directory=str(settings.CHROMA_DIR))
+    return set(coleccion.get(where=filtro)["documents"])
+
+
+def asegurar_indice() -> bool:
+    """Completa el índice si falta o quedó a medias. Conserva los casos aprendidos.
+
+    Devuelve True si tuvo que indexar algo.
+    """
+    politicas, casos = documentos_politicas(), documentos_casos()
+    cambio = False
+    if _textos_guardados("politicas") != {d.page_content for d in politicas}:
+        _recrear("politicas", politicas)
+        cambio = True
+    guardados = _textos_guardados("casos_previos", {"fuente": "caso_previo"})
+    faltan = [d for d in casos if d.page_content not in guardados]
+    if faltan:
+        Chroma.from_documents(faltan, obtener_embeddings(), collection_name="casos_previos",
+                              persist_directory=str(settings.CHROMA_DIR))
+        cambio = True
+    return cambio
+
+
 def indexar() -> tuple[int, int]:
     politicas, casos = documentos_politicas(), documentos_casos()
     _recrear("politicas", politicas)
@@ -65,5 +95,8 @@ def indexar() -> tuple[int, int]:
 
 
 if __name__ == "__main__":
-    n_politicas, n_casos = indexar()
-    print(f"Indexados {n_politicas} fragmentos de políticas y {n_casos} casos anteriores.")
+    if "--si-falta" in sys.argv:
+        print("Índice semántico creado o reparado." if asegurar_indice() else "Índice semántico al día.")
+    else:
+        n_politicas, n_casos = indexar()
+        print(f"Indexados {n_politicas} fragmentos de políticas y {n_casos} casos anteriores.")

@@ -1,0 +1,1794 @@
+{
+  "uid": "stock-agent-ep3",
+  "title": "Stock Agent Monitoring",
+  "tags": [
+    "ep3",
+    "agente"
+  ],
+  "schemaVersion": 39,
+  "version": 4,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "editable": true,
+  "graphTooltip": 1,
+  "templating": {
+    "list": [
+      {
+        "name": "motor",
+        "label": "Motor evaluado",
+        "type": "custom",
+        "multi": false,
+        "includeAll": false,
+        "hide": 0,
+        "query": "Reglas : reglas, Gemini : gemini, Claude : claude",
+        "options": [
+          {
+            "text": "Reglas",
+            "value": "reglas",
+            "selected": true
+          },
+          {
+            "text": "Gemini",
+            "value": "gemini",
+            "selected": false
+          },
+          {
+            "text": "Claude",
+            "value": "claude",
+            "selected": false
+          }
+        ],
+        "current": {
+          "text": "Reglas",
+          "value": "reglas"
+        }
+      },
+      {
+        "name": "origen",
+        "label": "Origen",
+        "type": "custom",
+        "multi": true,
+        "includeAll": true,
+        "query": "Uso : uso, Evaluación : evaluacion",
+        "options": [
+          {
+            "text": "Uso",
+            "value": "uso",
+            "selected": false
+          },
+          {
+            "text": "Evaluación",
+            "value": "evaluacion",
+            "selected": false
+          }
+        ],
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 0
+      },
+      {
+        "name": "operacion",
+        "label": "Operación",
+        "type": "custom",
+        "multi": true,
+        "includeAll": true,
+        "query": "Planificar : planificar_local, Conversar : conversar, Pedido de tienda : evaluar_solicitud_tienda, Confirmar recepción : confirmar_recepcion",
+        "options": [
+          {
+            "text": "Planificar",
+            "value": "planificar_local",
+            "selected": false
+          },
+          {
+            "text": "Conversar",
+            "value": "conversar",
+            "selected": false
+          },
+          {
+            "text": "Pedido de tienda",
+            "value": "evaluar_solicitud_tienda",
+            "selected": false
+          },
+          {
+            "text": "Confirmar recepción",
+            "value": "confirmar_recepcion",
+            "selected": false
+          }
+        ],
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Ejecuciones",
+      "description": "Operaciones del agente en el período.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "stock-agent-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5794F2",
+                "value": null
+              }
+            ]
+          },
+          "unit": "locale"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "transformations": [],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "stock-agent-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT COUNT(*) AS value FROM agent_events WHERE $__timeFilter(occurred_at) AND COALESCE(metadata->>'origen', 'uso') IN ($origen) AND operation IN ($operacion)"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Precisión",
+      "description": "Última evaluación: promedio de aciertos por escenario, comparando con resultados calculados aparte.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "stock-agent-postgres"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#F2495C",
+                "value": null
+              },
+              {
+                "color": "#FADE2A",
+                "value": 0.8
+              },
+              {
+                "color": "#73BF69",
+                "value": 0.9
+              }
+            ]
+          },
+          "unit": "percentunit",
+          "decimals": 1,
+          "noValue": "Sin evaluar"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "transformations": [],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "stock-agent-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT AVG(tasa) AS value FROM (SELECT SUM(hits)::float / SUM(total) AS tasa FROM evaluation_results WHERE kind = 'precision' AND run_id = (SELECT run_id FROM evaluation_results WHERE motor = '$motor' AND $__timeFilter(occurred_at) ORDER BY occurred_at DESC LIMIT 1) GROUP BY scenario) t"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Consistencia",
+      "description": "Última evaluación: misma respuesta ante la misma entrada y ante frases equivalentes.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "stock-agent-postgres"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#F2495C",
+                "value": null
+              },
+              {
+                "color": "#FADE2A",
+                "value": 0.8
+              },
+              {
+                "color": "#73BF69",
+                "value": 0.9
+              }
+            ]
+          },
+          "unit": "percentunit",
+          "decimals": 1,
+          "noValue": "Sin evaluar"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "transformations": [],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "stock-agent-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT AVG(tasa) AS value FROM (SELECT SUM(hits)::float / SUM(total) AS tasa FROM evaluation_results WHERE kind = 'consistencia' AND run_id = (SELECT run_id FROM evaluation_results WHERE motor = '$motor' AND $__timeFilter(occurred_at) ORDER BY occurred_at DESC LIMIT 1) GROUP BY scenario) t"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Latencia P95",
+      "description": "El 95 % de las operaciones tarda esto o menos.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "stock-agent-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 8,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              },
+              {
+                "color": "#FADE2A",
+                "value": 2000
+              },
+              {
+                "color": "#F2495C",
+                "value": 5000
+              }
+            ]
+          },
+          "unit": "ms",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "transformations": [],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "stock-agent-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms) AS value FROM agent_events WHERE $__timeFilter(occurred_at) AND COALESCE(metadata->>'origen', 'uso') IN ($origen) AND operation IN ($operacion)"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Errores",
+      "description": "Operaciones con error: excepciones, solicitudes inválidas y modelos de IA que no respondieron.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "stock-agent-postgres"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 4,
+        "w": 8,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              },
+              {
+                "color": "#FADE2A",
+                "value": 0.05
+              },
+              {
+                "color": "#F2495C",
+                "value": 0.1
+              }
+            ]
+          },
+          "unit": "percentunit",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "transformations": [],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "stock-agent-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT (COUNT(*) FILTER (WHERE status = 'error'))::float / NULLIF(COUNT(*), 0) AS value FROM agent_events WHERE $__timeFilter(occurred_at) AND COALESCE(metadata->>'origen', 'uso') IN ($origen) AND operation IN ($operacion)"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Disponibilidad",
+      "description": "Revisiones cada 15 segundos en que la aplicación respondió. Incluye el arranque; no incluye el tiempo con el contenedor apagado.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "stock-agent-postgres"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#F2495C",
+                "value": null
+              },
+              {
+                "color": "#FADE2A",
+                "value": 0.95
+              },
+              {
+                "color": "#73BF69",
+                "value": 0.99
+              }
+            ]
+          },
+          "unit": "percentunit",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "transformations": [],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "stock-agent-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT (COUNT(*) FILTER (WHERE status = 'ok'))::float / NULLIF(COUNT(*), 0) AS value FROM health_checks WHERE component = 'Aplicación' AND $__timeFilter(occurred_at)"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Latencia del agente (ms)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "stock-agent-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              }
+            ]
+          },
+          "unit": "ms",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "auto",
+            "pointSize": 5,
+            "spanNulls": true,
+            "lineInterpolation": "linear"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "P95"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#73BF69"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Mediana"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "transformations": [],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "stock-agent-postgres"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT $__timeGroupAlias(occurred_at, $__interval), percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms) AS \"P95\", percentile_cont(0.5) WITHIN GROUP (ORDER BY duration_ms) AS \"Mediana\" FROM agent_events WHERE $__timeFilter(occurred_at) AND COALESCE(metadata->>'origen', 'uso') IN ($origen) AND operation IN ($operacion) GROUP BY 1 ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "gauge",
+      "title": "CPU del agente",
+      "description": "Última medición del contenedor, sobre todos los núcleos disponibles.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "stock-agent-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              },
+              {
+                "color": "#FADE2A",
+                "value": 70
+              },
+              {
+                "color": "#F2495C",
+                "value": 90
+              }
+            ]
+          },
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdLabels": false,
+        "showThresholdMarkers": false,
+        "orientation": "auto"
+      },
+      "transformations": [],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "stock-agent-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT cpu_pct AS value FROM resource_samples WHERE $__timeFilter(occurred_at) ORDER BY occurred_at DESC LIMIT 1"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "gauge",
+      "title": "Memoria RAM",
+      "description": "Última medición, sobre el límite de 3 GB del contenedor.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "stock-agent-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 17,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5794F2",
+                "value": null
+              },
+              {
+                "color": "#FADE2A",
+                "value": 70
+              },
+              {
+                "color": "#F2495C",
+                "value": 85
+              }
+            ]
+          },
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdLabels": false,
+        "showThresholdMarkers": false,
+        "orientation": "auto"
+      },
+      "transformations": [],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "stock-agent-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT memory_pct AS value FROM resource_samples WHERE $__timeFilter(occurred_at) ORDER BY occurred_at DESC LIMIT 1"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Estado de los modelos de IA",
+      "description": "Gemini y Claude se revisan cada 5 minutos con su lista de modelos: comprueba la clave sin gastar tokens.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "stock-agent-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 24,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Estado"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "custom.align",
+                "value": "right"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "ok": {
+                        "text": "✓ Operativo",
+                        "color": "#73BF69",
+                        "index": 0
+                      },
+                      "error": {
+                        "text": "✗ Con falla",
+                        "color": "#F2495C",
+                        "index": 1
+                      },
+                      "sin_clave": {
+                        "text": "Sin configurar",
+                        "color": "#8E8E8E",
+                        "index": 2
+                      },
+                      "sin_datos": {
+                        "text": "Sin señal",
+                        "color": "#FF9830",
+                        "index": 3
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "stock-agent-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT c.nombre AS \"Componente\", COALESCE(h.detail, '') AS \"Detalle\", h.occurred_at AS \"Última revisión\", CASE WHEN h.occurred_at IS NULL OR h.occurred_at < now() - interval '11 minutes' THEN 'sin_datos' ELSE h.status END AS \"Estado\" FROM (VALUES (1, 'Gemini'), (2, 'Claude'), (3, 'Motor de reglas'), (4, 'PostgreSQL')) AS c(orden, nombre) LEFT JOIN LATERAL (SELECT * FROM health_checks WHERE component = c.nombre ORDER BY occurred_at DESC LIMIT 1) h ON true ORDER BY c.orden"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "row",
+      "title": "Precisión y consistencia por escenario (última evaluación)",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 12,
+      "type": "bargauge",
+      "title": "Precisión por escenario",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "stock-agent-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#F2495C",
+                "value": null
+              },
+              {
+                "color": "#FADE2A",
+                "value": 0.8
+              },
+              {
+                "color": "#73BF69",
+                "value": 0.9
+              }
+            ]
+          },
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "valueMode": "color",
+        "namePlacement": "left",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        },
+        "minVizHeight": 16,
+        "maxVizHeight": 32,
+        "text": {
+          "titleSize": 13,
+          "valueSize": 16
+        }
+      },
+      "transformations": [],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "stock-agent-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT scenario, SUM(hits)::float / SUM(total) AS value FROM evaluation_results WHERE kind = 'precision' AND run_id = (SELECT run_id FROM evaluation_results WHERE motor = '$motor' AND $__timeFilter(occurred_at) ORDER BY occurred_at DESC LIMIT 1) GROUP BY 1 ORDER BY 2"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "bargauge",
+      "title": "Consistencia por escenario",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "stock-agent-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 33,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#F2495C",
+                "value": null
+              },
+              {
+                "color": "#FADE2A",
+                "value": 0.8
+              },
+              {
+                "color": "#73BF69",
+                "value": 0.9
+              }
+            ]
+          },
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "valueMode": "color",
+        "namePlacement": "left",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        },
+        "minVizHeight": 16,
+        "maxVizHeight": 32,
+        "text": {
+          "titleSize": 13,
+          "valueSize": 16
+        }
+      },
+      "transformations": [],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "stock-agent-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT scenario, SUM(hits)::float / SUM(total) AS value FROM evaluation_results WHERE kind = 'consistencia' AND run_id = (SELECT run_id FROM evaluation_results WHERE motor = '$motor' AND $__timeFilter(occurred_at) ORDER BY occurred_at DESC LIMIT 1) GROUP BY 1 ORDER BY 2"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "table",
+      "title": "Casos que fallaron en la última evaluación",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "stock-agent-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 24,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "Sin fallos"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Escenario"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Esperado"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Aciertos"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "stock-agent-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT scenario AS \"Escenario\", case_name AS \"Caso\", expected AS \"Esperado\", actual AS \"Obtenido\", hits || ' de ' || total AS \"Aciertos\" FROM evaluation_results WHERE hits < total AND run_id = (SELECT run_id FROM evaluation_results WHERE motor = '$motor' AND $__timeFilter(occurred_at) ORDER BY occurred_at DESC LIMIT 1) ORDER BY kind DESC, scenario, case_name"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "row",
+      "title": "Reglas e IA en el chat (última evaluación de cada motor)",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 50,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 16,
+      "type": "table",
+      "title": "Comparación por motor",
+      "description": "Solo el chat. Los mensajes que la IA no contestó no cuentan como acierto ni como error.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "stock-agent-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 51,
+        "w": 24,
+        "h": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Mediana"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "P95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "stock-agent-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH ultimas AS (SELECT DISTINCT ON (motor) motor, run_id FROM evaluation_results WHERE $__timeFilter(occurred_at) ORDER BY motor, occurred_at DESC), casos AS (SELECT u.motor, u.run_id, r.kind, r.scenario, SUM(r.hits)::float / SUM(r.total) AS tasa, SUM(r.hits) AS aciertos, SUM(r.total) AS total FROM ultimas u JOIN evaluation_results r USING (run_id) WHERE r.scenario IN ('Lenguaje natural', 'Políticas combinadas', 'Recomendaciones', 'Frases equivalentes', 'Mismo mensaje repetido') GROUP BY 1, 2, 3, 4), eventos AS (SELECT u.motor, percentile_cont(0.5) WITHIN GROUP (ORDER BY e.duration_ms) FILTER (WHERE e.status = 'ok') AS p50, percentile_cont(0.95) WITHIN GROUP (ORDER BY e.duration_ms) FILTER (WHERE e.status = 'ok') AS p95, COALESCE(SUM((e.metadata->>'tokens_entrada')::int + (e.metadata->>'tokens_salida')::int), 0) AS tokens FROM ultimas u JOIN agent_events e ON e.metadata->>'run_id' = u.run_id::text AND e.operation = 'conversar' GROUP BY 1) SELECT INITCAP(c.motor) AS \"Motor\", MAX(CASE WHEN c.kind = 'precision' AND c.scenario = 'Lenguaje natural' THEN c.aciertos || ' de ' || c.total END) AS \"Mensajes correctos\", MAX(CASE WHEN c.kind = 'precision' AND c.scenario = 'Políticas combinadas' THEN c.aciertos || ' de ' || c.total END) AS \"Políticas unidas\", MAX(CASE WHEN c.kind = 'precision' AND c.scenario = 'Recomendaciones' THEN c.aciertos || ' de ' || c.total END) AS \"Cifras en consejos\", MAX(CASE WHEN c.kind = 'consistencia' AND c.scenario = 'Frases equivalentes' THEN c.aciertos || ' de ' || c.total END) AS \"Frases equivalentes\", MAX(CASE WHEN c.kind = 'consistencia' AND c.scenario = 'Mismo mensaje repetido' THEN c.aciertos || ' de ' || c.total END) AS \"Mensaje repetido\", COALESCE(SUM(c.total) FILTER (WHERE c.kind = 'sin_respuesta'), 0) AS \"Sin respuesta\", MAX(e.p50) AS \"Mediana\", MAX(e.p95) AS \"P95\", MAX(e.tokens) AS \"Tokens\" FROM casos c LEFT JOIN eventos e USING (motor) GROUP BY c.motor ORDER BY c.motor DESC"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "row",
+      "title": "Cuellos de botella y recursos",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 57,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 18,
+      "type": "bargauge",
+      "title": "Tiempo por paso del plan (P95)",
+      "description": "Dónde se va el tiempo al planificar.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "stock-agent-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 58,
+        "w": 12,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5794F2",
+                "value": null
+              }
+            ]
+          },
+          "unit": "ms",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "valueMode": "color",
+        "namePlacement": "left",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        },
+        "minVizHeight": 16,
+        "maxVizHeight": 32,
+        "text": {
+          "titleSize": 13,
+          "valueSize": 16
+        }
+      },
+      "transformations": [],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "stock-agent-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT s.step, percentile_cont(0.95) WITHIN GROUP (ORDER BY s.duration_ms) AS value FROM agent_steps s JOIN agent_events e USING (correlation_id) WHERE $__timeFilter(s.occurred_at) AND COALESCE(e.metadata->>'origen', 'uso') IN ($origen) GROUP BY 1 ORDER BY 2 DESC LIMIT 12"
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "type": "bargauge",
+      "title": "Latencia P95 por escenario",
+      "description": "Incluye catálogos de distinto tamaño.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "stock-agent-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 58,
+        "w": 12,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              },
+              {
+                "color": "#FADE2A",
+                "value": 2000
+              },
+              {
+                "color": "#F2495C",
+                "value": 5000
+              }
+            ]
+          },
+          "unit": "ms",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "valueMode": "color",
+        "namePlacement": "left",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        },
+        "minVizHeight": 16,
+        "maxVizHeight": 32,
+        "text": {
+          "titleSize": 13,
+          "valueSize": 16
+        }
+      },
+      "transformations": [],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "stock-agent-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT COALESCE(metadata->>'escenario', 'Uso en la aplicación') AS escenario, percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms) AS value FROM agent_events WHERE $__timeFilter(occurred_at) AND COALESCE(metadata->>'origen', 'uso') IN ($origen) AND operation IN ($operacion) GROUP BY 1 ORDER BY 2 DESC"
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "CPU y memoria del contenedor",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "stock-agent-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 68,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              }
+            ]
+          },
+          "unit": "percent",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "auto",
+            "pointSize": 5,
+            "spanNulls": true,
+            "lineInterpolation": "linear"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#73BF69"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Memoria"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "transformations": [],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "stock-agent-postgres"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT $__timeGroupAlias(occurred_at, $__interval), MAX(cpu_pct) AS \"CPU\", MAX(memory_pct) AS \"Memoria\" FROM resource_samples WHERE $__timeFilter(occurred_at) GROUP BY 1 ORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "type": "table",
+      "title": "Conversaciones por motor",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "stock-agent-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 68,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "stock-agent-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT metadata->>'motor' AS \"Motor\", COUNT(*) AS \"Respuestas\", COALESCE(SUM((metadata->>'fallos_llm')::int), 0) AS \"Fallos de IA\", COALESCE(SUM((metadata->>'tokens_entrada')::int), 0) AS \"Tokens entrada\", COALESCE(SUM((metadata->>'tokens_salida')::int), 0) AS \"Tokens salida\", ROUND(AVG(duration_ms)) AS \"ms promedio\" FROM agent_events WHERE operation = 'conversar' AND $__timeFilter(occurred_at) AND COALESCE(metadata->>'origen', 'uso') IN ($origen) GROUP BY 1 ORDER BY 2 DESC"
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "type": "row",
+      "title": "Registros y auditoría",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 76,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 23,
+      "type": "table",
+      "title": "Errores por tipo",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "stock-agent-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 77,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "Sin errores"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Operación"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 200
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Veces"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "stock-agent-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT operation AS \"Operación\", COALESCE(metadata->>'error_tipo', 'Sin detalle') AS \"Tipo\", COUNT(*) AS \"Veces\", MAX(occurred_at) AS \"Última vez\" FROM agent_events WHERE status = 'error' AND $__timeFilter(occurred_at) AND COALESCE(metadata->>'origen', 'uso') IN ($origen) AND operation IN ($operacion) GROUP BY 1, 2 ORDER BY 3 DESC"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "type": "table",
+      "title": "Auditoría de acciones",
+      "description": "Qué se registró o se rechazó. No guarda el texto de las conversaciones.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "stock-agent-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 77,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "Sin acciones"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Hora"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 155
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Acción"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 190
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Resultado"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "stock-agent-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT a.occurred_at AS \"Hora\", a.action AS \"Acción\", a.result AS \"Resultado\", a.detail::text AS \"Detalle\" FROM audit_log a JOIN agent_events e USING (correlation_id) WHERE $__timeFilter(a.occurred_at) AND COALESCE(e.metadata->>'origen', 'uso') IN ($origen) ORDER BY a.occurred_at DESC LIMIT 100"
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "type": "table",
+      "title": "Últimos eventos",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "stock-agent-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 85,
+        "w": 24,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [],
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "stock-agent-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT occurred_at AS \"Hora\", operation AS \"Operación\", status AS \"Estado\", duration_ms AS \"ms\", metadata->>'cpu_ms' AS \"CPU ms\", COALESCE(metadata->>'origen', 'uso') AS \"Origen\", metadata->>'escenario' AS \"Escenario\", correlation_id::text AS \"Correlación\" FROM agent_events WHERE $__timeFilter(occurred_at) AND COALESCE(metadata->>'origen', 'uso') IN ($origen) AND operation IN ($operacion) ORDER BY occurred_at DESC LIMIT 200"
+        }
+      ]
+    }
+  ]
+}

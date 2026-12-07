@@ -1,0 +1,203 @@
+# Alertas del agente: se ven en Grafana, en Alerting > Alert rules.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: "agente"
+    folder: "Stock Agent"
+    interval: "1m"
+    rules:
+      - uid: "agente-sin-respuesta"
+        title: "La aplicación no responde"
+        condition: "C"
+        for: "1m"
+        noDataState: "OK"
+        execErrState: "Error"
+        annotations:
+          summary: "La aplicación falló más de 3 revisiones en los últimos 2 minutos."
+          __dashboardUid__: "stock-agent-ep3"
+          __panelId__: "6"
+        labels:
+          sistema: "stock-agent"
+        data:
+          - refId: "A"
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: "stock-agent-postgres"
+            model:
+              refId: "A"
+              format: "table"
+              rawQuery: true
+              rawSql: "SELECT COUNT(*) FILTER (WHERE status <> 'ok')::float AS value FROM health_checks WHERE component = 'Aplicación' AND occurred_at > now() - interval '2 minutes'"
+              intervalMs: 1000
+              maxDataPoints: 100
+          - refId: "C"
+            datasourceUid: "__expr__"
+            relativeTimeRange:
+              from: 0
+              to: 0
+            model:
+              refId: "C"
+              type: "threshold"
+              expression: "A"
+              conditions:
+                - evaluator:
+                    type: "gt"
+                    params:
+                      - 3
+      - uid: "agente-sin-senal"
+        title: "El monitor del agente dejó de enviar datos"
+        condition: "C"
+        for: "1m"
+        noDataState: "OK"
+        execErrState: "Error"
+        annotations:
+          summary: "No llegan mediciones hace más de 2 minutos: el contenedor puede estar detenido."
+          __dashboardUid__: "stock-agent-ep3"
+          __panelId__: "8"
+        labels:
+          sistema: "stock-agent"
+        data:
+          - refId: "A"
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: "stock-agent-postgres"
+            model:
+              refId: "A"
+              format: "table"
+              rawQuery: true
+              rawSql: "SELECT EXTRACT(EPOCH FROM now() - MAX(occurred_at))::float AS value FROM resource_samples"
+              intervalMs: 1000
+              maxDataPoints: 100
+          - refId: "C"
+            datasourceUid: "__expr__"
+            relativeTimeRange:
+              from: 0
+              to: 0
+            model:
+              refId: "C"
+              type: "threshold"
+              expression: "A"
+              conditions:
+                - evaluator:
+                    type: "gt"
+                    params:
+                      - 120
+      - uid: "agente-errores"
+        title: "Muchos errores del agente"
+        condition: "C"
+        for: "1m"
+        noDataState: "OK"
+        execErrState: "Error"
+        annotations:
+          summary: "Más del 20 % de las operaciones de los últimos 15 minutos terminó en error."
+          __dashboardUid__: "stock-agent-ep3"
+          __panelId__: "5"
+        labels:
+          sistema: "stock-agent"
+        data:
+          - refId: "A"
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: "stock-agent-postgres"
+            model:
+              refId: "A"
+              format: "table"
+              rawQuery: true
+              rawSql: "SELECT CASE WHEN COUNT(*) < 5 THEN 0 ELSE (COUNT(*) FILTER (WHERE status = 'error'))::float / COUNT(*) END AS value FROM agent_events WHERE COALESCE(metadata->>'origen', 'uso') = 'uso' AND occurred_at > now() - interval '15 minutes'"
+              intervalMs: 1000
+              maxDataPoints: 100
+          - refId: "C"
+            datasourceUid: "__expr__"
+            relativeTimeRange:
+              from: 0
+              to: 0
+            model:
+              refId: "C"
+              type: "threshold"
+              expression: "A"
+              conditions:
+                - evaluator:
+                    type: "gt"
+                    params:
+                      - 0.2
+      - uid: "agente-latencia"
+        title: "Respuestas lentas"
+        condition: "C"
+        for: "1m"
+        noDataState: "OK"
+        execErrState: "Error"
+        annotations:
+          summary: "El P95 de los últimos 15 minutos supera los 5 segundos."
+          __dashboardUid__: "stock-agent-ep3"
+          __panelId__: "7"
+        labels:
+          sistema: "stock-agent"
+        data:
+          - refId: "A"
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: "stock-agent-postgres"
+            model:
+              refId: "A"
+              format: "table"
+              rawQuery: true
+              rawSql: "SELECT COALESCE(percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms), 0)::float AS value FROM agent_events WHERE COALESCE(metadata->>'origen', 'uso') = 'uso' AND occurred_at > now() - interval '15 minutes'"
+              intervalMs: 1000
+              maxDataPoints: 100
+          - refId: "C"
+            datasourceUid: "__expr__"
+            relativeTimeRange:
+              from: 0
+              to: 0
+            model:
+              refId: "C"
+              type: "threshold"
+              expression: "A"
+              conditions:
+                - evaluator:
+                    type: "gt"
+                    params:
+                      - 5000
+      - uid: "agente-memoria"
+        title: "Memoria del agente casi llena"
+        condition: "C"
+        for: "1m"
+        noDataState: "OK"
+        execErrState: "Error"
+        annotations:
+          summary: "El contenedor usa más del 85 % de su límite de memoria."
+          __dashboardUid__: "stock-agent-ep3"
+          __panelId__: "9"
+        labels:
+          sistema: "stock-agent"
+        data:
+          - refId: "A"
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: "stock-agent-postgres"
+            model:
+              refId: "A"
+              format: "table"
+              rawQuery: true
+              rawSql: "SELECT COALESCE(AVG(memory_pct), 0)::float AS value FROM resource_samples WHERE occurred_at > now() - interval '3 minutes'"
+              intervalMs: 1000
+              maxDataPoints: 100
+          - refId: "C"
+            datasourceUid: "__expr__"
+            relativeTimeRange:
+              from: 0
+              to: 0
+            model:
+              refId: "C"
+              type: "threshold"
+              expression: "A"
+              conditions:
+                - evaluator:
+                    type: "gt"
+                    params:
+                      - 85

@@ -1,0 +1,17 @@
+.git
+.venv
+.secrets
+.env
+.env.*
+.streamlit/secrets.toml
+evidence
+docs
+*.docx
+*.pdf
+backups
+evidence/runtime
+data/runtime
+__pycache__
+*.pyc
+*.db
+data/reales

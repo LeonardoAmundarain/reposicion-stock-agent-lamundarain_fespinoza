@@ -11,3 +11,4 @@ pandas
 openpyxl
 pytest
 sentence-transformers
+psycopg[binary]>=3,<4

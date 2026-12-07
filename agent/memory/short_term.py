@@ -34,8 +34,13 @@ def detectar_local(texto: str) -> int | None:
 
 
 def local_en_contexto(memoria: ConversationBufferMemory) -> int | None:
-    """Devuelve el último local mencionado en la conversación."""
+    """Devuelve el último local que mencionó el usuario.
+
+    No mira las respuestas del agente: la pregunta "¿Para qué local?" nombra a los tres.
+    """
     for mensaje in reversed(memoria.chat_memory.messages):
+        if mensaje.type != "human":
+            continue
         local = detectar_local(str(mensaje.content))
         if local:
             return local

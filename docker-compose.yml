@@ -1,0 +1,138 @@
+name: stock-agent-ep3
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: stock_agent
+      POSTGRES_USER: stock_admin
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+      - app_db_password
+      - grafana_db_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sh:/docker-entrypoint-initdb.d/10-observability.sh:ro
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stock_admin -d stock_agent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    security_opt: ["no-new-privileges:true"]
+
+  agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    init: true  # Entrega la orden de apagado al agente: sin esto, Docker lo mata a los 10 segundos.
+    environment:
+      FUENTE_DATOS: simulado
+      RUNTIME_DIR: /app/runtime
+      DB_PATH: /app/runtime/sqlite/agente_simulado.db
+      CHROMA_DIR: /app/runtime/chroma
+      OBSERVABILITY_QUEUE_PATH: /app/runtime/queue/events.db
+      OBSERVABILITY_DB_HOST: postgres
+      OBSERVABILITY_DB_NAME: stock_agent
+      OBSERVABILITY_DB_USER: stock_app
+      OBSERVABILITY_DB_PASSWORD_FILE: /run/secrets/app_db_password
+      ANONYMIZED_TELEMETRY: "False"
+      # Opcionales: Compose los lee del archivo .env de esta carpeta (ver .env.example).
+      # Sin claves, el agente conversa con reglas.
+      LLM_PROVEEDOR: ${LLM_PROVEEDOR:-gemini}
+      LLM_MODEL: ${LLM_MODEL:-gemini-3.5-flash-lite}
+      LLM_RESPALDO: ${LLM_RESPALDO:-gemini-3.1-flash-lite}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-opus-5-5}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      MAX_INPUT_CHARS: "2000"
+      MAX_PEDIDO_UNIDADES: "10000"
+    secrets: [app_db_password]
+    volumes:
+      - sqlite_data:/app/runtime/sqlite
+      - chroma_data:/app/runtime/chroma
+      - queue_data:/app/runtime/queue
+    networks: [frontend, backend]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    pids_limit: 256
+    mem_limit: 3g
+
+  grafana:
+    build: ./docker/grafana
+    restart: unless-stopped
+    environment:
+      GF_SERVER_ROOT_URL: https://localhost:8443/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_PLUGINS_PREINSTALL: ""
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+    secrets:
+      - grafana_admin_password
+      - grafana_db_password
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+    networks: [frontend, backend]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/grafana/api/health"]
+      interval: 10s
+      timeout: 5s
+      start_period: 90s
+      retries: 6
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+
+  nginx:
+    build: ./docker/nginx
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8443:8443"
+    secrets: [nginx_password]
+    volumes:
+      - nginx_tls:/etc/nginx/tls
+    networks: [frontend]
+    depends_on:
+      agent:
+        condition: service_healthy
+      grafana:
+        condition: service_healthy
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    cap_add: ["NET_BIND_SERVICE", "CHOWN", "SETGID", "SETUID"]
+
+networks:
+  frontend:
+    internal: false
+  backend:
+    internal: true
+
+volumes:
+  sqlite_data:
+  chroma_data:
+  queue_data:
+  postgres_data:
+  grafana_data:
+  nginx_tls:
+
+secrets:
+  postgres_password:
+    file: ./.secrets/postgres_password
+  app_db_password:
+    file: ./.secrets/app_db_password
+  grafana_db_password:
+    file: ./.secrets/grafana_db_password
+  grafana_admin_password:
+    file: ./.secrets/grafana_admin_password
+  nginx_password:
+    file: ./.secrets/nginx_password

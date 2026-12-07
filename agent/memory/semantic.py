@@ -1,4 +1,5 @@
 """Memoria semántica: políticas y casos en Chroma, recuperados por significado."""
+import time
 import uuid
 from functools import lru_cache
 
@@ -8,12 +9,34 @@ from langchain_huggingface import HuggingFaceEmbeddings
 from config import settings
 
 FUENTE_AGENTE = "decision_agente"
+ESPERA_REINTENTO = 60  # Segundos antes de volver a intentar la carga del modelo.
+_ultimo_fallo: float | None = None
+
+
+class MemoriaNoDisponible(RuntimeError):
+    """El modelo de embeddings no se pudo cargar; las reglas siguen funcionando."""
 
 
 @lru_cache(maxsize=1)
-def obtener_embeddings() -> HuggingFaceEmbeddings:
-    """Carga el modelo una sola vez: es la operación más lenta de la búsqueda."""
+def _cargar_modelo() -> HuggingFaceEmbeddings:
     return HuggingFaceEmbeddings(model_name=settings.EMBEDDING_MODEL)
+
+
+def obtener_embeddings() -> HuggingFaceEmbeddings:
+    """Carga el modelo una sola vez: es la operación más lenta de la búsqueda.
+
+    Si falla, espera antes de reintentar para que cada consulta no repita la demora.
+    """
+    global _ultimo_fallo
+    if _ultimo_fallo is not None and time.monotonic() - _ultimo_fallo < ESPERA_REINTENTO:
+        raise MemoriaNoDisponible("El modelo de embeddings no se pudo cargar; se reintentará en un minuto")
+    try:
+        modelo = _cargar_modelo()
+    except Exception as error:
+        _ultimo_fallo = time.monotonic()
+        raise MemoriaNoDisponible(f"No se pudo cargar el modelo de embeddings: {error}") from error
+    _ultimo_fallo = None
+    return modelo
 
 
 def _coleccion(nombre: str) -> Chroma:

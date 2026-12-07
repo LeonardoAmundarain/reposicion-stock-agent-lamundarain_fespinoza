@@ -4,6 +4,7 @@ import sqlite3
 import pandas as pd
 
 from agent.datos import agrupar_ventas, cruzar_con_stock, leer_stock, leer_ventas, limpiar_ventas
+from agent.db import exclusivo
 from config import settings
 
 ESQUEMA = """
@@ -76,6 +77,7 @@ def sembrar() -> dict:
     return resumen
 
 
+@exclusivo
 def reiniciar_demo() -> None:
     """Borra las solicitudes de prueba y restaura el stock inicial. No lee los archivos."""
     conn = sqlite3.connect(settings.DB_PATH)
